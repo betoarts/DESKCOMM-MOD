@@ -297,13 +297,13 @@ checa "grep -q 'ok: 6 ligação' <<<\"\$saida\" && [ -L \"\$HOME/.claude/skills/
 echo "19. o comando de desfazer que a documentação ensina"
 cenario documentacao
 # Não é grep de frase: o comando é EXTRAÍDO do documento e EXECUTADO, trocando só o curl pelo
-# script deste repo. `| bash --remover` — o que os dois documentos diziam — faz o próprio bash
+# script deste repo. `| bash --remover` faz o próprio bash
 # recusar a opção, e nada do que está instalado sai.
 # O fragmento some quando a release é cortada, e o mesmo texto passa a viver no CHANGELOG (o
-# corte copia o corpo). Por isso a varredura é por documento QUE MENCIONA o comando, com piso
-# de dois — senão, no dia do corte, o gate viraria verde por não ter mais o que ler.
+# corte copia o corpo). O README em português agora cobre só instalação local;
+# por isso a varredura é pelo CHANGELOG e fragmentos de release que mencionam o comando.
 documentos=0
-for doc in "$RAIZ/README.md" "$RAIZ/CHANGELOG.md" "$RAIZ"/.changes/*.md; do
+for doc in "$RAIZ/CHANGELOG.md" "$RAIZ"/.changes/*.md; do
   [ -f "$doc" ] || continue
   # No CHANGELOG a entrada mais nova é a de cima: o primeiro casamento é o que se ensina hoje.
   desfaz="$(grep -o 'bash[^`]*--remover' "$doc" | head -1)"
@@ -313,10 +313,7 @@ for doc in "$RAIZ/README.md" "$RAIZ/CHANGELOG.md" "$RAIZ"/.changes/*.md; do
   saida="$(cat "$SCRIPT" | eval "$desfaz" 2>&1)"; code=$?
   checa "[ $code = 0 ] && [ ! -e \"\$HOME/.agents/skills/deskcomm-instalar\" ]" "o comando de $(basename "$doc") desfaz de verdade (é: $desfaz)"
 done
-checa "[ $documentos -ge 2 ]" "o comando foi lido de pelo menos dois documentos (guarda de vacuidade)"
-# A outra metade que só vive em prosa: a forma de chamar em cada CLI e a defasagem da cópia.
-checa "grep -qF '\$deskcomm-instalar' \"\$RAIZ/README.md\" && ! grep -qE 'digite .?/deskcomm-' \"\$RAIZ/README.md\"" "o README ensina a forma do Codex e não manda digitar / em todos"
-checa "grep -q 'se atualizam sozinhos' \"\$RAIZ/README.md\" && grep -q 'vale mais que o do clone' \"\$RAIZ/README.md\"" "o README diz que a cópia não se atualiza sozinha e que no Claude Code ela vence o clone"
+checa "[ $documentos -ge 1 ]" "o comando foi lido de pelo menos um documento (guarda de vacuidade)"
 
 # Os deskcomm-* que sobraram nas três pastas, fora o link que a pessoa fez à mão.
 # shellcheck disable=SC2329  # chamada de dentro das condições que o `checa` avalia

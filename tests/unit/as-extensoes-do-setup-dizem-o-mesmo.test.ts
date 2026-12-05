@@ -4,29 +4,26 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * AS TRÊS CÓPIAS DO MESMO `create extension` — e a que vai mentir primeiro.
+ * AS DUAS CÓPIAS DO MESMO `create extension` — e a que vai mentir primeiro.
  *
  * ─── O defeito, e o preço que esta casa já pagou por ele ────────────────────
  *
- * O passo que habilita as extensões antes do baseline está escrito em TRÊS
- * documentos: `README.md`, `docs/SETUP.md` e `README.en.md`. É o mesmo literal de
- * três linhas, copiado. E é o mesmo defeito que o #817 cobrou caro: o host da
+ * O passo manual que habilita as extensões antes do baseline está escrito em
+ * `docs/SETUP.md` e `README.en.md`. O README em português descreve agora apenas
+ * a instalação local automatizada, que aplica essas extensões pelo script.
+ * É o mesmo defeito que o #817 cobrou caro: o host da
  * Graph vivia em onze linhas de seis arquivos, e cada cópia envelhecia sozinha.
  *
  * A falha aqui não é cosmética. No dia em que o schema passar a exigir uma quarta
  * extensão, alguém atualiza dois arquivos e o terceiro continua ensinando o passo
  * de ontem. O sintoma chega na cara de quem instala, na primeira instrução do
  * produto, e é literalmente `type public.vector does not exist` — um erro de
- * Postgres num documento que se lê como receita. Medido em 2026-11-03: o bloco
- * existe em `README.md` e em `docs/SETUP.md` e NÃO existe em `README.en.md`; a
- * linha em prosa logo acima ("habilite antes as extensões que o schema usa")
- * está lá nos três, prometendo um passo que só dois entregam.
+ * Postgres num documento que se lê como receita.
  *
  * ─── Por que isto é cerca estática e não refatoração de doc ──────────────────
  *
- * A tentação é extrair o bloco para um lugar só e linká-lo. Isso muda o produto
- * de quem instala — o README é lido no GitHub e copiado à mão, e um link no meio
- * de um bloco de shell é um passo a mais entre a pessoa e um banco que sobe. A
+ * A tentação é extrair o bloco para um lugar só e linká-lo. Isso muda a receita
+ * de quem instala manualmente: um link no meio de um bloco de shell é um passo a mais. A
  * cerca resolve o defeito sem tocar no que a pessoa lê: as cópias continuam,
  * mas a divergência passa a reprovar no CI em vez de aparecer num erro de banco.
  * E ela nasce contra o estado real, não contra um estado ideal (ver a dívida
@@ -41,11 +38,11 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ = path.resolve(__dirname, "../..");
 
-/** Os documentos que ENSINAM a instalar. É a lista inteira do gênero, não uma amostra. */
-const DOCUMENTOS = ["README.md", "docs/SETUP.md", "README.en.md"];
+/** Os documentos que ENSINAM a aplicar o baseline manualmente. */
+const DOCUMENTOS = ["docs/SETUP.md", "README.en.md"];
 
 /** O documento que os outros têm de espelhar. Se ele mudar, os outros o seguem. */
-const REFERENCIA = "README.md";
+const REFERENCIA = "docs/SETUP.md";
 
 /**
  * O que o schema EXIGE e o baseline NÃO cria — ou seja: o passo manual precisa
@@ -138,8 +135,8 @@ function congelado(doc: string): boolean {
   return DIVERGENCIAS_CONGELADAS.some((d) => d.arquivo === doc);
 }
 
-describe("o bloco de `create extension` do setup diz o mesmo nos três documentos", () => {
-  it("controle: os três documentos existem e a extração acha o bloco", () => {
+describe("o bloco de `create extension` do setup diz o mesmo nos guias de banco manual", () => {
+  it("controle: os dois guias existem e a extração acha o bloco", () => {
     // Sem esta asserção a cerca passaria verde lendo zero arquivo (path errado) ou
     // extraindo zero extensão (regex quebrada) — o modo de falha mais barato que
     // existe, e o único que faz um gate morto parecer cobertura.
@@ -190,7 +187,7 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
       }
 
       for (const d of declaradas) {
-        // As três moram em `public` nesta instalação, e é de lá que o baseline as
+        // As extensões exigidas moram em `public`, e é de lá que o baseline as
         // referencia (`public.gin_trgm_ops`, `"public"."vector"`). Habilitar em
         // `extensions` faria o doc ensinar um caminho que o schema não usa.
         if (d.schema !== "public") schemaErrado.push(`${doc} → \`${d.nome}\` com schema ${d.schema ?? "nenhum"}`);
@@ -205,7 +202,7 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
   });
 
   it("⭐ o bloco aparece ANTES da linha que aplica o baseline", () => {
-    // Ordem errada é o defeito que a igualdade entre arquivos NÃO pega: as três
+    // Ordem errada é o defeito que a igualdade entre arquivos NÃO pega: as duas
     // cópias podem ser idênticas e todas estarem do lado errado do `psql -f`. E aí
     // a instrução é inútil por construção — o baseline para no primeiro tipo que
     // não existe, e o passo que o habilitaria vem depois do erro.
@@ -251,7 +248,7 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
     // O recorte é `fora do public` de propósito, e ele foi MEDIDO, não escolhido no
     // gosto: em 2026-11-03, horas depois desta cerca nascer, o `#3936` passou a criar
     // `pg_trgm with schema public` no próprio baseline (o índice trigram da busca sem
-    // acento). A versão anterior desta asserção reprovava os três documentos por
+    // acento). A versão anterior desta asserção reprovava os documentos por
     // citarem `pg_trgm` — e era falso positivo: as linhas do doc continuam VERDADEIRAS
     // (com `if not exists`, criar em `public` quando já existe em `public` é no-op, e
     // criar quando não existe é exatamente o que o índice precisa). O que o doc não
@@ -364,7 +361,7 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
       meioBloco,
       `arquivo congelado com bloco PARCIAL — a exceção tolera ausência, não divergência parcial:\n` +
         `${meioBloco.join("\n")}\n` +
-        "Complete o bloco (copie de README.md inteiro) ou corrija o documento.",
+        "Complete o bloco (copie de docs/SETUP.md inteiro) ou corrija o documento.",
     ).toEqual([]);
   });
 });
