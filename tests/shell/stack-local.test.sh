@@ -36,6 +36,17 @@ check "comando local exige --purge --yes antes de apagar dados" bash -c '
   grep -q -- "--project-id deskcomm-crm --no-backup" "$1"' _ "$UBUNTU_LOCAL"
 check "baseline usa stdin, portátil entre Docker Engine e Docker Desktop/WSL" bash -c '
   grep -q "psql \"\$db_url\" -v ON_ERROR_STOP=1 <" "$1"' _ "$SUPA"
+check "voz local é opcional e a API HTTP não é publicada" bash -c '
+  bloco="$(sed -n "/^  wacalls:/,/^  redis:/p" "$1")"
+  grep -q "profiles: \[\"voz\"\]" <<<"$bloco" &&
+  grep -q "WACALLS_API_TOKEN:" <<<"$bloco" &&
+  ! grep -Eq "^[[:space:]]+-.*:[[:space:]]*8080(:|/|$)" <<<"$bloco"
+' _ "$COMPOSE"
+check "ativação local configura URL e token juntos" bash -c '
+  grep -q "set_local_env WACALLS_API_BASE_URL http://wacalls:8080" "$1" &&
+  grep -q "set_local_env WACALLS_API_TOKEN" "$1" &&
+  grep -q "COMPOSE_PROFILES" "$1"
+' _ "$UBUNTU_LOCAL"
 
 # ── A versão do Supabase CLI ───────────────────────────────────────────────
 #

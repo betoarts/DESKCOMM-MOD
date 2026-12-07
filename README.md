@@ -50,6 +50,22 @@ Execute os comandos na raiz do projeto, dentro do Ubuntu:
 | Desinstalar os serviços preservando dados | `bash ubuntu-local.sh uninstall` |
 | Apagar banco, volumes e credenciais locais | `bash ubuntu-local.sh uninstall --purge --yes` |
 
+## Chamadas de voz no WhatsApp
+
+A instalação local começa com chamadas desligadas. Para oferecer voz nesta máquina,
+execute `bash ubuntu-local.sh voice-enable` na raiz do projeto. O comando inicia o
+WaCalls e configura `WACALLS_API_BASE_URL=http://wacalls:8080` e um
+`WACALLS_API_TOKEN` aleatório no ambiente local. A API do WaCalls não é
+publicada no computador; somente a porta UDP de áudio fica disponível em
+`127.0.0.1:7881`.
+
+Depois, quem administra a organização precisa ativar **Voz** em
+**Configurações > Segurança** e parear o segundo aparelho. O WhatsApp pode
+bloquear a conta ao usar esse método de chamada; avalie isso antes do pareamento.
+
+Para desligar a capacidade nesta máquina, execute `bash ubuntu-local.sh voice-disable`.
+O comando para o WaCalls e preserva os dados de pareamento.
+
 O `update` exige que o Git não tenha alterações locais. Ele usa `git pull --ff-only`, atualiza as dependências, reaplica o baseline e reconstrói as imagens.
 
 `stop-docker` afeta **todos os projetos** que usam o Docker nessa máquina. `uninstall` preserva o banco, os volumes e as credenciais para uma reinstalação. `uninstall --purge --yes` remove esses dados locais e não pode ser desfeito.

@@ -172,6 +172,26 @@ services:
       retries: 5
       start_period: 40s
 
+  # Voz é opcional. A API HTTP só atende os serviços desta rede; o navegador
+  # recebe o áudio pela porta UDP publicada no próprio computador.
+  wacalls:
+    profiles: ["voz"]
+    image: ghcr.io/desklabs-opensource/wacalls@sha256:03f9e47fadc1afa909f512bbdda0fa4091d4646310f9a76ce3c752f05eafd1ff
+    pull_policy: missing
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      WACALLS_ADMIN_USER: ${WACALLS_ADMIN_USER:-}
+      WACALLS_ADMIN_PASSWORD: ${WACALLS_ADMIN_PASSWORD:-}
+      WACALLS_API_TOKEN: ${WACALLS_API_TOKEN:-}
+      WACALLS_PUBLIC_IP: ${WACALLS_PUBLIC_IP:-127.0.0.1}
+      WACALLS_WEBRTC_UDP_PORT: ${WACALLS_WEBRTC_UDP_PORT:-7881}
+    ports:
+      - "127.0.0.1:${WACALLS_WEBRTC_UDP_PORT:-7881}:${WACALLS_WEBRTC_UDP_PORT:-7881}/udp"
+    volumes:
+      - wacalls-data:/data
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -196,3 +216,4 @@ services:
 volumes:
   waha-data:
   waha-media:
+  wacalls-data:

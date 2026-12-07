@@ -10,7 +10,7 @@ OVERRIDE=".runtime/docker-compose.ubuntu.yml"
 COMPOSE=(docker compose -f docker-compose.local.yml -f "$OVERRIDE" --env-file "$ENV_FILE")
 
 usage() {
-  printf 'Uso: %s {install|start|stop|stop-docker|update|status|logs|uninstall [--purge --yes]}\n' "$0"
+  printf 'Uso: %s {install|start|stop|stop-docker|update|status|logs|voice-enable|voice-disable|uninstall [--purge --yes]}\n' "$0"
 }
 
 die() { printf 'Erro: %s\n' "$*" >&2; exit 1; }
@@ -74,6 +74,46 @@ ensure_env() {
   [[ ! -s "$ENV_FILE" ]] || grep -qx 'DESKCOMM_ENV_MODE=local' "$ENV_FILE" ||
     die "$ENV_FILE já existe e não pertence ao ambiente local; preserve-o antes de continuar."
   ./scripts/local-env.sh ensure
+}
+
+local_env_value() {
+  awk -F= -v key="$1" '$1 == key {sub(/^[^=]*=/, ""); print; exit}' "$ENV_FILE"
+}
+
+set_local_env() {
+  local key="$1" value="$2" tmp
+  tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
+  chmod 600 "$tmp"
+  awk -v key="$key" -v value="$value" '
+    index($0, key "=") == 1 { if (!found++) print key "=" value; next }
+    { print }
+    END { if (!found) print key "=" value }
+  ' "$ENV_FILE" > "$tmp"
+  mv -f -- "$tmp" "$ENV_FILE"
+}
+
+require_local_install() {
+  [[ -s "$ENV_FILE" && -f "$OVERRIDE" ]] || die 'Instale e inicie o stack local antes de configurar voz.'
+  grep -qx 'DESKCOMM_ENV_MODE=local' "$ENV_FILE" || die 'Ambiente não local; configuração de voz cancelada.'
+}
+
+check_voice_connection() {
+  local attempt
+  for attempt in {1..10}; do
+    if "${COMPOSE[@]}" exec -T app node -e '
+      const url = process.env.WACALLS_API_BASE_URL;
+      const token = process.env.WACALLS_API_TOKEN;
+      if (!url || !token) process.exit(1);
+      fetch(url + "/api/events", {
+        headers: { Authorization: "Bearer " + token },
+        signal: AbortSignal.timeout(5000),
+      }).then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1));
+    ' >/dev/null 2>&1; then
+      return
+    fi
+    sleep 2
+  done
+  die 'WaCalls não respondeu com o token local. Confira: bash ubuntu-local.sh logs wacalls.'
 }
 
 write_override() {
@@ -189,6 +229,32 @@ case "${1:-}" in
     docker_client
     [[ -s "$ENV_FILE" && -f "$OVERRIDE" ]] || die 'Ambiente local não instalado.'
     "${COMPOSE[@]}" logs -f --tail=100 "${2:-app}"
+    ;;
+  voice-enable)
+    prerequisites
+    require_local_install
+    [[ -n "$(local_env_value WACALLS_ADMIN_USER)" ]] || set_local_env WACALLS_ADMIN_USER deskcomm
+    [[ -n "$(local_env_value WACALLS_ADMIN_PASSWORD)" ]] || set_local_env WACALLS_ADMIN_PASSWORD "$(openssl rand -hex 24)"
+    [[ -n "$(local_env_value WACALLS_API_TOKEN)" ]] || set_local_env WACALLS_API_TOKEN "$(openssl rand -hex 24)"
+    [[ -n "$(local_env_value WACALLS_PUBLIC_IP)" ]] || set_local_env WACALLS_PUBLIC_IP 127.0.0.1
+    [[ -n "$(local_env_value WACALLS_WEBRTC_UDP_PORT)" ]] || set_local_env WACALLS_WEBRTC_UDP_PORT 7881
+    profiles="$(local_env_value COMPOSE_PROFILES)"
+    case ",$profiles," in *,voz,*) ;; *) set_local_env COMPOSE_PROFILES "${profiles:+$profiles,}voz" ;; esac
+    set_local_env WACALLS_API_BASE_URL http://wacalls:8080
+    start_stack
+    check_voice_connection
+    say 'WaCalls iniciado. Para permitir chamadas, ative Voz em Configurações > Segurança na organização.'
+    ;;
+  voice-disable)
+    docker_client
+    require_local_install
+    set_local_env WACALLS_API_BASE_URL ''
+    profiles="$(local_env_value COMPOSE_PROFILES)"
+    profiles="$(printf '%s' "$profiles" | awk -F, '{for (i=1;i<=NF;i++) if ($i != "voz" && $i != "") printf "%s%s", (n++ ? "," : ""), $i}')"
+    set_local_env COMPOSE_PROFILES "$profiles"
+    "${COMPOSE[@]}" --profile voz stop wacalls
+    start_stack
+    say 'Voz desativada nesta instalação; dados de pareamento preservados.'
     ;;
   uninstall)
     if [[ $# -eq 3 && "${2:-}" == --purge && "${3:-}" == --yes ]]; then
