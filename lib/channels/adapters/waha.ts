@@ -420,10 +420,18 @@ export const wahaAdapter: ChannelAdapter = {
       res = await client.sendContactVcard(envelope.sessionRef, to, [contact]);
     } else if (envelope.media) {
       await envelope.beforeSend?.();
+      // A URL pública é fornecida ao INICIAR o contêiner local. Acesso direto
+      // a process.env.NEXT_PUBLIC_* pode ser embutido no build do Next.js.
+      const publicSupabaseKey = "NEXT_PUBLIC_SUPABASE_URL";
       res = await client.sendMedia(
         envelope.sessionRef,
         to,
-        wahaSendPlanFor(envelope.kind, envelope.media),
+        wahaSendPlanFor(envelope.kind, envelope.media, {
+          // O adaptador roda tanto no app quanto no worker; cada processo lê
+          // sua própria configuração e só troca URLs assinadas do Storage.
+          publicSupabaseUrl: process.env[publicSupabaseKey] ?? "",
+          serverSupabaseUrl: process.env.SUPABASE_SERVER_URL ?? "",
+        }),
       );
     } else {
       await envelope.beforeSend?.();

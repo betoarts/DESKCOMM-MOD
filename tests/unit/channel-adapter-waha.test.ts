@@ -287,6 +287,30 @@ describe('adapter WAHA', () => {
     });
   });
 
+  it('imagem do Storage chega ao WAHA pela URL interna, sem mudar a origem do navegador', async () => {
+    const fetchMock = stubWaha({ key: { id: 'IMAGE1' } });
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://localhost:54321');
+    vi.stubEnv('SUPABASE_SERVER_URL', 'http://host.docker.internal:54321');
+
+    await getAdapter('waha').send({
+      organizationId: ORG,
+      sessionRef: 'default',
+      to: '5531999998888@c.us',
+      kind: 'image',
+      media: {
+        url: 'http://localhost:54321/storage/v1/object/sign/whatsapp-media/test.png?token=t',
+        mime: 'image/png',
+      },
+    });
+
+    const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/sendImage'));
+    expect(call, 'sendImage não foi chamado').toBeTruthy();
+    const body = JSON.parse(String((call![1] as RequestInit).body)) as { file: { url: string } };
+    expect(body.file.url).toBe(
+      'http://host.docker.internal:54321/storage/v1/object/sign/whatsapp-media/test.png?token=t',
+    );
+  });
+
   /**
    * ─── O que estes casos custaram ────────────────────────────────────────────
    *

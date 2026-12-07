@@ -1,11 +1,38 @@
 import { describe, expect, it } from "vitest";
 
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
-import { wahaSendPlanFor } from "@/lib/waha/media-send";
+import { urlDaMidiaParaWaha, wahaSendPlanFor } from "@/lib/waha/media-send";
 
 const media = { url: "https://signed.example/x?token=t", mime: "image/jpeg", filename: "x.jpg", caption: "oi" };
 
 describe("wahaSendPlanFor", () => {
+  it("WAHA baixa imagem assinada pelo endereço interno, preservando token e caminho", () => {
+    const publica = "http://localhost:54321";
+    const interna = "http://host.docker.internal:54321";
+    const url = `${publica}/storage/v1/object/sign/whatsapp-media/org/foto.png?token=abc%2F123`;
+    const plan = wahaSendPlanFor("image", { ...media, url }, {
+      publicSupabaseUrl: publica,
+      serverSupabaseUrl: interna,
+    });
+    expect((plan.payload.file as { url: string }).url).toBe(
+      `${interna}/storage/v1/object/sign/whatsapp-media/org/foto.png?token=abc%2F123`,
+    );
+  });
+
+  it("não reescreve URL externa, URL sem assinatura ou prefixo de outro host", () => {
+    const network = {
+      publicSupabaseUrl: "http://localhost:54321/",
+      serverSupabaseUrl: "http://host.docker.internal:54321",
+    };
+    expect(urlDaMidiaParaWaha("https://signed.example/x?token=t", network)).toBe("https://signed.example/x?token=t");
+    expect(urlDaMidiaParaWaha("http://localhost:54321/storage/v1/object/public/foto.png", network)).toBe(
+      "http://localhost:54321/storage/v1/object/public/foto.png",
+    );
+    expect(urlDaMidiaParaWaha("http://localhost:54321.evil/storage/v1/object/sign/x?token=t", network)).toBe(
+      "http://localhost:54321.evil/storage/v1/object/sign/x?token=t",
+    );
+  });
+
   it("image → sendImage com caption", () => {
     const plan = wahaSendPlanFor("image", media);
     expect(plan.endpoint).toBe("sendImage");
